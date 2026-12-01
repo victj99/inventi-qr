@@ -1,0 +1,29 @@
+.area-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 18px;
+}
+.area-form-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.area-filters {
+  margin-bottom: 14px;
+}
+.area-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.area-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+.block {
+  display: block;
+}

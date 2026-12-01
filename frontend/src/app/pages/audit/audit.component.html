@@ -85,9 +85,12 @@
                   >
                 </td>
                 <td>{{ (a.lecturas ?? []).length }}</td>
-                <td>
-                  <button class="btn btn-outline" (click)="pdf(a.id, a.ubicacion)">
+                <td class="audit-report-actions">
+                  <button class="btn btn-outline btn-sm" (click)="pdf(a.id, a.ubicacion)">
                     <ui-icon name="download" />PDF
+                  </button>
+                  <button class="btn btn-outline btn-sm" (click)="xlsx(a.id, a.ubicacion)">
+                    <ui-icon name="download" />Excel
                   </button>
                 </td>
               </tr>
@@ -125,7 +128,7 @@
       </div>
       <button
         class="btn btn-primary btn-block"
-        (click)="scanner.set(true)"
+        (click)="abrirScanner()"
         [disabled]="s.busy()"
       >
         <ui-icon name="camera" />Escanear con cámara
@@ -283,7 +286,13 @@
   </section>
 }
 @if (scanner()) {
-  <qr-scanner (dismissed)="scanner.set(false)" (decoded)="scanned($event)" />
+  <qr-scanner
+    [continuous]="true"
+    [feedback]="scannerFeedback()"
+    [progress]="s.totales().expectedFound.length + ' de ' + s.auditoria()!.esperados.length + ' verificados'"
+    (dismissed)="scanner.set(false)"
+    (decoded)="scanned($event)"
+  />
 }
 @if (confirmandoDescarte()) {
   <ui-modal labelledBy="descarte-title" (dismissed)="confirmandoDescarte.set(false)">

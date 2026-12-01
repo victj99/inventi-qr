@@ -23,7 +23,8 @@ public final class Permisos {
                     "exportar",
                     "etiquetas",
                     "panel",
-                    "usuarios"),
+                    "usuarios",
+                    "areas"),
             "tecnico",
             List.of(
                     "ver",

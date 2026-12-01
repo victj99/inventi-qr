@@ -93,3 +93,34 @@ dialog {
   flex-wrap: wrap;
   margin-top: 16px;
 }
+.scanner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scanner-meta p {
+  margin: 0;
+}
+.scanner-mode-toggle {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.scanner-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #eef5f7;
+  color: #0f2b42;
+  font-size: 12px;
+  font-weight: 700;
+}
+.scanner-progress ui-icon {
+  width: 15px;
+  height: 15px;
+}

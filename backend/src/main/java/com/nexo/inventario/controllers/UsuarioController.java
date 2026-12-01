@@ -1,5 +1,6 @@
 package com.nexo.inventario.controllers;
 
+import com.nexo.inventario.domain.EventoUsuario;
 import com.nexo.inventario.domain.Usuario;
 import com.nexo.inventario.security.PermisoInterceptor;
 import com.nexo.inventario.security.RequirePermiso;
@@ -56,8 +57,14 @@ public class UsuarioController {
     @RequirePermiso("usuarios")
     public Map<String, Object> cambiarPassword(
             @PathVariable UUID id, @Valid @RequestBody PasswordReq req) {
-        service.resetPassword(id, req.password());
+        service.resetPassword(id, req.password(), actor());
         return Map.of("ok", true);
+    }
+
+    @GetMapping("/historial")
+    @RequirePermiso("usuarios")
+    public List<EventoUsuario> historial() {
+        return service.historial();
     }
 
     public record PasswordReq(

@@ -184,6 +184,32 @@
   </div>
 </section>
 
+<section class="panel card card-body bg-base-100 border border-base-300 shadow-card account-log-panel">
+  <div class="section-heading">
+    <div>
+      <h2>Bitácora de cambios de cuentas</h2>
+      <p class="small muted">Registro reciente de altas, bajas, cambios de rol y restablecimientos de acceso.</p>
+    </div>
+    <span class="badge badge-neutral">{{ historial().length }} eventos</span>
+  </div>
+  <ul class="account-log-list">
+    @for (ev of historial(); track ev.id) {
+      <li class="account-log-item">
+        <div class="account-log-top">
+          <span class="badge badge-neutral">{{ ev.accion }}</span>
+          <strong>{{ ev.usuarioEmail }}</strong>
+          <small class="muted">{{ ev.fecha | date: 'dd/MM/yyyy HH:mm' }} · por {{ ev.actorNombre }}</small>
+        </div>
+        @if (ev.detalle) {
+          <p class="small muted">{{ ev.detalle }}</p>
+        }
+      </li>
+    } @empty {
+      <li class="small muted">Aún no hay eventos de cuentas registrados en esta sesión.</li>
+    }
+  </ul>
+</section>
+
 @if (editando(); as u) {
   <ui-modal labelledBy="editar-usuario-title" (dismissed)="cerrarEditar()">
     <div class="modal-heading">

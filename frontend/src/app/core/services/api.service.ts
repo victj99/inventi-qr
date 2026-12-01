@@ -82,6 +82,7 @@ export const api = {
   get: <T>(ruta: string) => pedir<T>('GET', ruta),
   post: <T>(ruta: string, cuerpo?: unknown) => pedir<T>('POST', ruta, cuerpo),
   patch: <T>(ruta: string, cuerpo: unknown) => pedir<T>('PATCH', ruta, cuerpo),
+  del: <T>(ruta: string) => pedir<T>('DELETE', ruta),
 };
 
 // Descarga autenticada de reportes (xlsx/pdf).

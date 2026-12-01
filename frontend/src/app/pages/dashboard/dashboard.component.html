@@ -285,3 +285,52 @@
     </div>
   </section>
 }
+
+<section class="panel card card-body bg-base-100 border border-base-300 shadow-card ia-panel">
+  <div class="section-heading">
+    <div>
+      <h2>Asistente de consultas (RF15)</h2>
+      <p class="small muted">
+        Consultas de solo lectura sobre garantías, fallas y prioridad de renovación, sin exponer datos personales.
+      </p>
+    </div>
+    @if (iaRespuesta(); as resp) {
+      <span class="badge badge-neutral">{{ resp.origen === 'ia' ? 'Gemini IA' : 'Motor local' }}</span>
+    }
+  </div>
+  <div class="ia-body">
+    <div class="ia-chips">
+      @for (q of sugerenciasIa; track q) {
+        <button type="button" class="chip" [disabled]="iaBusy() || s.offline()" (click)="consultarIa(q)">
+          {{ q }}
+        </button>
+      }
+    </div>
+    <form class="ia-form" (ngSubmit)="consultarIa()">
+      <input
+        class="input"
+        name="preguntaIa"
+        [(ngModel)]="preguntaIa"
+        placeholder="Pregunta sobre garantías, fallas, costos o equipos por renovar…"
+        [disabled]="iaBusy() || s.offline()"
+      />
+      <button class="btn btn-primary" type="submit" [disabled]="!preguntaIa.trim() || iaBusy() || s.offline()">
+        {{ iaBusy() ? 'Consultando…' : 'Consultar' }}
+      </button>
+    </form>
+    @if (iaRespuesta(); as resp) {
+      <div class="ia-answer">
+        <p>{{ resp.respuesta }}</p>
+        @if (resp.activosRelacionados.length) {
+          <div class="ia-links">
+            @for (a of resp.activosRelacionados; track a.id) {
+              <a [routerLink]="['/activo', a.id]" class="badge badge-neutral">
+                {{ a.codigo }} · {{ a.nombre }}
+              </a>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</section>

@@ -428,6 +428,46 @@ ok(
 await shot('19-usuarios-movil', false);
 await page.setViewportSize({ width: 1280, height: 900 });
 
+// 15. Bitácora de cambios de cuentas visible en Usuarios.
+ok(
+  (await page.locator('.account-log-item').count()) > 0,
+  'bitácora de cuentas registra los cambios realizados',
+);
+
+// 16. Gestión de áreas (RF02).
+await page.goto(BASE + '/#/areas');
+await page.waitForSelector('h1:has-text("Áreas y ubicaciones")', { timeout: 10000 });
+const AREA_E2E = 'Área E2E ' + String(Date.now()).slice(-4);
+await page.click('button:has-text("Nueva área")');
+await page.fill('input[name=areaNombre]', AREA_E2E);
+await page.click('button:has-text("Guardar área")');
+await page.waitForSelector(`table tbody tr:has-text("${AREA_E2E}")`, { timeout: 10000 });
+ok((await page.locator('table tbody tr', { hasText: AREA_E2E }).count()) === 1, 'admin crea nueva área');
+
+// 17. Reportes PDF oficiales (RF14).
+await page.goto(BASE + '/#/reportes');
+await page.waitForSelector('button:has-text("Descargar PDF")', { timeout: 10000 });
+const [descargaPdf] = await Promise.all([
+  page.waitForEvent('download'),
+  page.locator('button:has-text("Descargar PDF")').first().click(),
+]);
+ok(descargaPdf.suggestedFilename().endsWith('.pdf'), 'reporte PDF de inventario descargado');
+
+// 18. Bandeja de notificaciones + prueba de aviso.
+await page.click('button[aria-label="Centro de notificaciones"]');
+await page.waitForSelector('#notif-title', { timeout: 8000 });
+await page.click('button:has-text("Probar aviso")');
+await page.waitForSelector('.notif-item', { timeout: 8000 });
+ok((await page.locator('.notif-item').count()) > 0, 'bandeja de notificaciones registra aviso de prueba');
+await page.click('button[aria-label="Cerrar notificaciones"]');
+
+// 19. Asistente de consultas (RF15).
+await page.goto(BASE + '/#/inicio');
+await page.waitForSelector('.ia-panel', { timeout: 8000 });
+await page.locator('.ia-chips button').first().click();
+await page.waitForSelector('.ia-answer', { timeout: 10000 });
+ok((await page.textContent('.ia-answer')).length > 10, 'asistente IA responde consulta sobre inventario');
+
 ok(errores.length === 0, `sin errores de página (${errores.slice(0, 2).join(' | ') || 'ninguno'})`);
 
 await browser.close();

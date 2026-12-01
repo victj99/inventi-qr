@@ -123,6 +123,41 @@
   border-radius: 999px;
   overflow: hidden;
 }
+.ia-body {
+  padding: 0 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ia-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ia-form {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ia-form .input {
+  flex: 1 1 260px;
+}
+.ia-answer {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 118, 132, 0.25);
+  background: #f2f9fa;
+}
+.ia-answer p {
+  margin: 0;
+  line-height: 1.55;
+}
+.ia-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
 .score-track i {
   display: block;
   height: 100%;

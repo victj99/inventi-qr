@@ -2,7 +2,9 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  input,
   OnDestroy,
+  OnInit,
   output,
   signal,
   viewChild,
@@ -11,6 +13,11 @@ import { FormsModule } from '@angular/forms';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import { IconComponent } from '../icon/icon.component';
 
+export interface ScannerFeedback {
+  text: string;
+  tone: 'ok' | 'warn' | 'info';
+}
+
 @Component({
   selector: 'qr-scanner',
   standalone: true,
@@ -18,18 +25,32 @@ import { IconComponent } from '../icon/icon.component';
   templateUrl: './scanner.component.html',
   styleUrl: './scanner.component.css',
 })
-export class ScannerComponent implements AfterViewInit, OnDestroy {
+export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
+  continuous = input(false);
+  feedback = input<ScannerFeedback | null>(null);
+  progress = input('');
+
   decoded = output<string>();
   dismissed = output<void>();
   dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  continuousMode = signal(false);
   running = signal(false);
   busy = signal(false);
   message = signal('');
   cameras = signal<{ id: string; label: string }[]>([]);
   cameraId = signal('');
+  torchSupported = signal(false);
+  torchOn = signal(false);
+
   private reader?: Html5Qrcode;
   private alive = true;
   private handled = false;
+  private lastSeen = new Map<string, number>();
+
+  ngOnInit() {
+    this.continuousMode.set(this.continuous());
+  }
 
   ngAfterViewInit() {
     this.dialog().nativeElement.showModal();
@@ -39,6 +60,8 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
     this.busy.set(true);
     this.message.set('');
     this.running.set(true);
+    this.torchSupported.set(false);
+    this.torchOn.set(false);
     try {
       const cameras = await Html5Qrcode.getCameras();
       if (!this.alive) return;
@@ -50,20 +73,22 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
         verbose: false,
       });
       this.handled = false;
+      this.lastSeen.clear();
       await this.reader.start(
         this.cameraId(),
         { fps: 8, qrbox: { width: 220, height: 220 } },
-        (text) => {
-          if (!this.handled) {
-            this.handled = true;
-            this.decoded.emit(text);
-          }
-        },
+        (text) => this.onScan(text),
         () => {},
       );
       if (!this.alive) {
         await this.reader.stop();
         return;
+      }
+      try {
+        const caps = this.reader.getRunningTrackCameraCapabilities();
+        this.torchSupported.set(!!caps?.torchFeature()?.isSupported());
+      } catch {
+        this.torchSupported.set(false);
       }
     } catch {
       if (this.alive) {
@@ -75,8 +100,63 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private onScan(text: string) {
+    if (this.continuousMode()) {
+      const ahora = Date.now();
+      const ultimo = this.lastSeen.get(text) ?? 0;
+      if (ahora - ultimo < 2200) return;
+      this.lastSeen.set(text, ahora);
+      this.playBeep();
+      try {
+        navigator.vibrate?.(55);
+      } catch {
+        /* sin vibración en navegador */
+      }
+      this.decoded.emit(text);
+      return;
+    }
+    if (!this.handled) {
+      this.handled = true;
+      this.playBeep();
+      this.decoded.emit(text);
+    }
+  }
+
+  private playBeep() {
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.value = 0.08;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.09);
+      osc.onended = () => void ctx.close().catch(() => {});
+    } catch {
+      /* audio opcional */
+    }
+  }
+
+  async toggleTorch() {
+    if (!this.reader?.isScanning || !this.torchSupported()) return;
+    try {
+      const next = !this.torchOn();
+      await this.reader.getRunningTrackCameraCapabilities().torchFeature().apply(next);
+      this.torchOn.set(next);
+    } catch {
+      /* linterna no disponible */
+    }
+  }
+
   async stop() {
     this.running.set(false);
+    this.torchSupported.set(false);
+    this.torchOn.set(false);
     if (this.reader?.isScanning) {
       try {
         await this.reader.stop();
@@ -91,8 +171,8 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
   }
 
   async readImage(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0];
     if (!file) return;
     this.busy.set(true);
     this.message.set('');
@@ -109,7 +189,7 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
     } finally {
       if (this.alive) {
         this.busy.set(false);
-        input.value = '';
+        inputEl.value = '';
       }
     }
   }
@@ -119,5 +199,3 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
     if (this.reader?.isScanning) void this.reader.stop().catch(() => {});
   }
 }
-
-export { ScannerComponent as Scanner };

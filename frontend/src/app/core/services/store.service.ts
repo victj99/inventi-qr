@@ -253,16 +253,19 @@ export class StoreService {
       this.busy.set(false);
     }
   }
-  async scan(input: string, origen: Lectura['origen'] = 'Código') {
+  async scan(
+    input: string,
+    origen: Lectura['origen'] = 'Código',
+  ): Promise<{ status: 'ok' | 'other' | 'duplicate' | 'unknown' | 'closed'; codigo?: string }> {
     const aud = this.auditoria();
     if (!aud || aud.estado !== 'abierta') {
       this.notify('Inicia una auditoría antes de registrar lecturas.', 'info');
-      return;
+      return { status: 'closed' };
     }
     const asset = this.resolver(input);
     if (!asset) {
       this.notify('Código no registrado en el inventario.', 'error');
-      return;
+      return { status: 'unknown' };
     }
     const lectura: Lectura = {
       activoId: asset.id,
@@ -273,17 +276,19 @@ export class StoreService {
     const r = addReading(aud, lectura);
     if (r.duplicate) {
       this.notify(`${asset.codigo} ya está registrado en esta auditoría.`, 'info');
-      return;
+      return { status: 'duplicate', codigo: asset.codigo };
     }
     this.auditoria.set(r.audit);
     await this.guardarLocal();
+    const esperado = aud.esperados.includes(asset.id);
     this.notify(
-      aud.esperados.includes(asset.id)
+      esperado
         ? `${asset.codigo} guardado en este dispositivo.`
         : `${asset.codigo}: equipo de otra ubicación.`,
-      aud.esperados.includes(asset.id) ? 'success' : 'info',
+      esperado ? 'success' : 'info',
     );
     if (this.online()) await this.sincronizar(true);
+    return { status: esperado ? 'ok' : 'other', codigo: asset.codigo };
   }
   async sincronizar(silencioso = false) {
     const aud = this.auditoria();

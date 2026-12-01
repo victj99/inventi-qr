@@ -173,10 +173,49 @@
               >Próxima atención<input class="input" type="date" [(ngModel)]="nuevo.proxima" name="proxima"
             /></label>
           }
+          <div class="evidence-picker">
+            <label class="btn btn-outline btn-sm file-button">
+              <ui-icon name="camera" />{{ evidenciaPreview() ? 'Cambiar foto' : 'Adjuntar foto (opcional)' }}
+              <input type="file" accept="image/*" capture="environment" hidden (change)="seleccionarEvidencia($event)" />
+            </label>
+            @if (nuevo.tipo === 'falla') {
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                [disabled]="!nuevo.descripcion.trim() || iaBusy() || s.offline()"
+                (click)="analizarFalla()"
+              >
+                <ui-icon name="help" />{{ iaBusy() ? 'Analizando…' : 'Sugerir diagnóstico IA' }}
+              </button>
+            }
+            @if (evidenciaPreview(); as preview) {
+              <div class="evidence-thumb">
+                <img [src]="preview" alt="Vista previa de evidencia" />
+                <button type="button" class="btn btn-outline btn-xs" (click)="evidenciaPreview.set(null)">Quitar</button>
+              </div>
+            }
+          </div>
+          @if (diagnostico(); as diag) {
+            <div class="ia-diag-box">
+              <div class="ia-diag-head">
+                <strong>{{ diag.categoria }}</strong>
+                <span [class]="'badge pill ' + (diag.urgencia === 'alta' ? 'red' : diag.urgencia === 'media' ? 'amber' : 'green')">
+                  Urgencia {{ diag.urgencia }}
+                </span>
+                <span class="badge badge-neutral">{{ diag.origen === 'ia' ? 'Gemini IA' : 'Análisis local' }}</span>
+              </div>
+              <p class="small">{{ diag.resumen }}</p>
+              <ul class="small">
+                @for (paso of diag.pasosPrevios; track paso) {
+                  <li>{{ paso }}</li>
+                }
+              </ul>
+            </div>
+          }
           <button class="btn btn-primary" type="submit" [disabled]="!nuevo.descripcion.trim()">
             Guardar
           </button>
-          <button class="btn btn-outline" type="button" (click)="registroForm.set(false)">
+          <button class="btn btn-outline" type="button" (click)="registroForm.set(false); evidenciaPreview.set(null); diagnostico.set(null)">
             Cancelar
           </button>
         </form>
@@ -193,9 +232,16 @@
               }}{{ r.proxima ? ' · próxima: ' + r.proxima : '' }}</span
             >
           </div>
-          @if (r.estado === 'abierta' && (puede('falla') || puede('mantenimiento'))) {
-            <button class="btn btn-outline" (click)="cerrar(r.id)">Cerrar</button>
-          }
+          <div class="record-actions">
+            @if (r.tieneEvidencia) {
+              <button type="button" class="btn btn-outline btn-sm" (click)="verEvidencia(r.id, r.descripcion)">
+                <ui-icon name="camera" />Ver foto
+              </button>
+            }
+            @if (r.estado === 'abierta' && (puede('falla') || puede('mantenimiento'))) {
+              <button class="btn btn-outline" (click)="cerrar(r.id)">Cerrar</button>
+            }
+          </div>
         </div>
       } @empty {
         <div class="empty-state compact">
@@ -230,6 +276,20 @@
       </div>
     </section>
   }
+@if (evidenciaAbierta(); as ev) {
+  <ui-modal labelledBy="evidencia-title" [dismissOnBackdrop]="true" (dismissed)="evidenciaAbierta.set(null)">
+    <div class="modal-heading">
+      <div>
+        <span class="eyebrow">Evidencia fotográfica</span>
+        <h2 id="evidencia-title">{{ ev.titulo || 'Registro técnico' }}</h2>
+      </div>
+      <button autofocus type="button" class="btn btn-square btn-sm icon-button" aria-label="Cerrar" (click)="evidenciaAbierta.set(null)">
+        <ui-icon name="close" />
+      </button>
+    </div>
+    <img class="evidence-full" [src]="ev.imagen" alt="Evidencia fotográfica del registro" />
+  </ui-modal>
+}
 } @else {
   <section class="empty-state">
     <h1>Equipo no encontrado</h1>

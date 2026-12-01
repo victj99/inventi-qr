@@ -1,5 +1,7 @@
 package com.nexo.inventario.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -34,4 +36,13 @@ public class Registro {
     public BigDecimal costo;
 
     public LocalDate proxima;
+
+    @JsonIgnore
+    @Column(name = "evidencia_imagen", columnDefinition = "TEXT")
+    public String evidenciaImagen;
+
+    @JsonProperty("tieneEvidencia")
+    public boolean tieneEvidencia() {
+        return evidenciaImagen != null && !evidenciaImagen.isBlank();
+    }
 }

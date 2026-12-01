@@ -1,7 +1,9 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { StoreService } from '../../core/services/store.service';
+import { api } from '../../core/services/api.service';
 import { IconComponent } from '../../components/icon/icon.component';
 import { BaseChartComponent } from '../../components/charts/base-chart.component';
 import { humano, nombreActivo, tipoIcon } from '../../core/models/util';
@@ -13,7 +15,7 @@ const hoy = () => new Date().toISOString().slice(0, 10);
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, IconComponent, DatePipe, BaseChartComponent],
+  imports: [RouterLink, IconComponent, DatePipe, BaseChartComponent, FormsModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -260,6 +262,39 @@ export class DashboardComponent {
       }))
       .sort((a, b) => b.score - a.score),
   );
+
+  preguntaIa = '';
+  iaBusy = signal(false);
+  iaRespuesta = signal<{
+    respuesta: string;
+    activosRelacionados: { id: string; codigo: string; nombre: string }[];
+    origen: string;
+  } | null>(null);
+  readonly sugerenciasIa = [
+    '¿Qué equipos tienen garantía vencida o por vencer?',
+    '¿Qué fallas siguen abiertas y cuánto hemos gastado?',
+    '¿Cuáles son los equipos con mayor prioridad de renovación?',
+    'Dame un resumen general del estado del inventario.',
+  ];
+
+  async consultarIa(texto?: string) {
+    const pregunta = (texto ?? this.preguntaIa).trim();
+    if (!pregunta || this.s.offline()) return;
+    if (texto) this.preguntaIa = texto;
+    this.iaBusy.set(true);
+    try {
+      const res = await api.post<{
+        respuesta: string;
+        activosRelacionados: { id: string; codigo: string; nombre: string }[];
+        origen: string;
+      }>('/ia/consultar', { pregunta });
+      this.iaRespuesta.set(res);
+    } catch (e) {
+      this.s.notify((e as Error).message, 'error');
+    } finally {
+      this.iaBusy.set(false);
+    }
+  }
 }
 
 export { DashboardComponent as Dashboard };

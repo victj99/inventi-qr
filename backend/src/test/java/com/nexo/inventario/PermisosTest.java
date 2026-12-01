@@ -20,7 +20,8 @@ class PermisosTest {
                     "exportar",
                     "etiquetas",
                     "panel",
-                    "historial"
+                    "historial",
+                    "areas"
                 }) {
             assertTrue(Permisos.can("administrador", accion), accion);
         }

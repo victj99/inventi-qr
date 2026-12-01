@@ -8,7 +8,25 @@
       <ui-icon name="close" />
     </button>
   </div>
-  <p class="muted">Coloca el código QR frente a la cámara.</p>
+
+  <div class="scanner-meta">
+    <p class="muted">
+      {{ continuousMode() ? 'Apunta a cada etiqueta seguida sin cerrar la cámara.' : 'Coloca el código QR frente a la cámara.' }}
+    </p>
+    @if (continuous()) {
+      <label class="checkbox-label scanner-mode-toggle">
+        <input class="checkbox checkbox-sm" type="checkbox" [ngModel]="continuousMode()" (ngModelChange)="continuousMode.set($event)" />
+        <span>Escaneo continuo</span>
+      </label>
+    }
+  </div>
+
+  @if (progress()) {
+    <div class="scanner-progress">
+      <ui-icon name="scan" />
+      <span>{{ progress() }}</span>
+    </div>
+  }
 
   <div class="scanner-container">
     <div id="qr-reader" class="camera-frame" [class.camera-active]="running()"></div>
@@ -20,6 +38,11 @@
     }
   </div>
 
+  @if (feedback(); as fb) {
+    <p role="status" [class]="'notice alert ' + (fb.tone === 'ok' ? 'alert-success' : fb.tone === 'warn' ? 'alert-warning' : 'alert-info')">
+      {{ fb.text }}
+    </p>
+  }
   @if (message()) {
     <p role="status" class="notice alert alert-warning">{{ message() }}</p>
   }
@@ -39,6 +62,11 @@
         busy() ? 'Preparando…' : running() ? 'Apagar cámara' : 'Activar cámara'
       }}
     </button>
+    @if (torchSupported()) {
+      <button type="button" class="btn btn-outline" (click)="toggleTorch()">
+        {{ torchOn() ? 'Apagar linterna' : 'Linterna' }}
+      </button>
+    }
     <label class="btn btn-outline file-button">
       Leer una imagen QR
       <input
@@ -48,6 +76,9 @@
         [disabled]="busy()"
       />
     </label>
+    @if (continuousMode()) {
+      <button type="button" class="btn btn-outline" (click)="dismissed.emit()">Listo</button>
+    }
   </div>
   <p class="small muted">No se graba video.</p>
 </dialog>

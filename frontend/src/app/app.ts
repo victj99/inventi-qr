@@ -1,19 +1,23 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs/operators';
 import { StoreService } from './core/services/store.service';
 import { PwaService } from './core/services/pwa.service';
+import { PushService } from './core/services/push.service';
 import { IconComponent } from './components/icon/icon.component';
 import { ScannerComponent } from './components/scanner/scanner.component';
 import { ModalComponent } from './components/modal/modal.component';
 import { PerfilModalComponent } from './components/perfil-modal/perfil-modal.component';
 import { can, rolLabel } from './core/models/permisos';
+import { Notificacion } from './core/models/tipos';
 
 @Component({
   selector: 'app-root',
   standalone: true,
   imports: [
+    DatePipe,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -28,12 +32,14 @@ import { can, rolLabel } from './core/models/permisos';
 export class AppComponent {
   s = inject(StoreService);
   pwa = inject(PwaService);
+  push = inject(PushService);
   router = inject(Router);
   rolLabel = rolLabel;
   scanner = signal(false);
   installHelp = signal(false);
   moreOpen = signal(false);
   perfilOpen = signal(false);
+  notificacionesOpen = signal(false);
   private url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -51,6 +57,7 @@ export class AppComponent {
       { path: '/alertas', icon: 'bell', name: 'Alertas', accion: 'ver' },
       { path: '/etiquetas', icon: 'tag', name: 'Etiquetas', accion: 'etiquetas' },
       { path: '/reportes', icon: 'report', name: 'Reportes', accion: 'exportar' },
+      { path: '/areas', icon: 'link', name: 'Áreas', accion: 'areas' },
       { path: '/usuarios', icon: 'user', name: 'Usuarios', accion: 'usuarios' },
     ];
     return items.filter((i) => can(rol, i.accion));
@@ -69,7 +76,19 @@ export class AppComponent {
     window.addEventListener('inventi:sesion-expirada', () => {
       this.perfilOpen.set(false);
       this.moreOpen.set(false);
+      this.notificacionesOpen.set(false);
     });
+  }
+
+  abrirNotificaciones() {
+    this.notificacionesOpen.set(true);
+    void this.push.refrescarBandeja();
+  }
+  async abrirNotificacion(n: Notificacion) {
+    await this.push.marcarLeida(n);
+    this.notificacionesOpen.set(false);
+    const destino = (n.url || '/alertas').replace(/^\/#/, '') || '/alertas';
+    await this.router.navigateByUrl(destino);
   }
 
   skip(event: Event) {
@@ -94,6 +113,7 @@ export class AppComponent {
   async salir() {
     this.moreOpen.set(false);
     this.perfilOpen.set(false);
+    this.notificacionesOpen.set(false);
     this.s.salir();
     await this.router.navigateByUrl('/login');
   }

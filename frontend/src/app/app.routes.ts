@@ -9,6 +9,7 @@ import { AlertsComponent } from './pages/alerts/alerts.component';
 import { EtiquetasComponent } from './pages/etiquetas/etiquetas.component';
 import { ReportsComponent } from './pages/reports/reports.component';
 import { UsuariosComponent } from './pages/usuarios/usuarios.component';
+import { AreasComponent } from './pages/areas/areas.component';
 import { authGuard, loginGuard, permisoGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
@@ -77,6 +78,12 @@ export const routes: Routes = [
     component: UsuariosComponent,
     canActivate: [authGuard, permisoGuard('usuarios')],
     title: 'Usuarios · InvenTI QR',
+  },
+  {
+    path: 'areas',
+    component: AreasComponent,
+    canActivate: [authGuard, permisoGuard('areas')],
+    title: 'Áreas · InvenTI QR',
   },
   { path: '', redirectTo: 'inicio', pathMatch: 'full' },
   { path: '**', redirectTo: 'inicio' },

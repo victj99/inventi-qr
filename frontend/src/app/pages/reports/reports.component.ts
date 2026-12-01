@@ -45,6 +45,33 @@ export class ReportsComponent {
       icono: 'clock',
       tipo: 'garantias',
     },
+    {
+      ruta: '/reportes/inventario.pdf',
+      nombre: 'inventario.pdf',
+      titulo: 'Inventario en PDF',
+      desc: 'Listado oficial imprimible de activos, ubicaciones y estado operativo.',
+      formato: 'PDF (.pdf)',
+      icono: 'report',
+      tipo: 'inventario-pdf',
+    },
+    {
+      ruta: '/reportes/registros.pdf',
+      nombre: 'fallas-mantenimientos.pdf',
+      titulo: 'Fallas y mantenimientos en PDF',
+      desc: 'Documento imprimible con el historial técnico, costos y fechas.',
+      formato: 'PDF (.pdf)',
+      icono: 'warn',
+      tipo: 'registros-pdf',
+    },
+    {
+      ruta: '/reportes/garantias.pdf',
+      nombre: 'garantias.pdf',
+      titulo: 'Estado de garantías en PDF',
+      desc: 'Resumen oficial de vigencia de soporte de fábrica por equipo.',
+      formato: 'PDF (.pdf)',
+      icono: 'clock',
+      tipo: 'garantias-pdf',
+    },
   ];
 
   // --- Analíticas Visuales (BI) ---

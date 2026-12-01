@@ -1,16 +1,20 @@
 package com.nexo.inventario.services;
 
+import com.nexo.inventario.domain.EventoUsuario;
 import com.nexo.inventario.domain.Usuario;
+import com.nexo.inventario.repositories.EventoUsuarioRepository;
 import com.nexo.inventario.repositories.UsuarioRepository;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -36,10 +40,18 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarios;
     private final PasswordEncoder encoder;
+    private final EventoUsuarioRepository eventos;
 
     public UsuarioService(UsuarioRepository usuarios, PasswordEncoder encoder) {
+        this(usuarios, encoder, null);
+    }
+
+    @Autowired
+    public UsuarioService(
+            UsuarioRepository usuarios, PasswordEncoder encoder, EventoUsuarioRepository eventos) {
         this.usuarios = usuarios;
         this.encoder = encoder;
+        this.eventos = eventos;
     }
 
     public record CrearReq(
@@ -129,7 +141,9 @@ public class UsuarioService {
         u.activo = true;
         u.creadoEn = Instant.now();
         u.tokenVersion = 0;
-        return usuarios.save(u);
+        Usuario guardado = usuarios.save(u);
+        registrarEvento(guardado, "Creación", "Rol: " + rol + " · Nombre: " + nombre, actor);
+        return guardado;
     }
 
     public Usuario editar(UUID id, EditarReq req, Actor actor) {
@@ -175,22 +189,27 @@ public class UsuarioService {
 
         boolean dirty = false;
         boolean cerrarSesiones = false;
+        List<String> cambios = new ArrayList<>();
 
         if (nombre != null && !nombre.equals(u.nombre)) {
+            cambios.add("Nombre: " + u.nombre + " → " + nombre);
             u.nombre = nombre;
             dirty = true;
         }
         if (email != null && !email.equals(u.email)) {
+            cambios.add("Correo: " + u.email + " → " + email);
             u.email = email;
             dirty = true;
             cerrarSesiones = true;
         }
         if (rol != null && !rol.equals(u.rol)) {
+            cambios.add("Rol: " + u.rol + " → " + rol);
             u.rol = rol;
             dirty = true;
             cerrarSesiones = true;
         }
         if (activo != null && activo != u.activo) {
+            cambios.add(Boolean.TRUE.equals(activo) ? "Cuenta reactivada" : "Cuenta desactivada");
             u.activo = activo;
             dirty = true;
             cerrarSesiones = true;
@@ -198,23 +217,39 @@ public class UsuarioService {
         if (cerrarSesiones) {
             u.tokenVersion++;
         }
-        return dirty ? usuarios.save(u) : u;
+        if (!dirty) return u;
+        Usuario guardado = usuarios.save(u);
+        String accion = activo != null && !cambios.isEmpty() && cambios.size() == 1
+                ? (Boolean.TRUE.equals(activo) ? "Reactivación" : "Baja lógica")
+                : "Edición";
+        registrarEvento(guardado, accion, String.join(" | ", cambios), actor);
+        return guardado;
     }
 
     public void resetPassword(UUID id, String password) {
+        resetPassword(id, password, null);
+    }
+
+    public void resetPassword(UUID id, String password, Actor actor) {
         Usuario u = obtener(id);
         String nueva = validarPassword(password);
         u.passwordHash = encoder.encode(nueva);
         u.passwordActualizadoEn = Instant.now();
         u.tokenVersion++;
         usuarios.save(u);
+        registrarEvento(u, "Reseteo de contraseña", "Sesiones cerradas por administrador", actor);
     }
 
     public Usuario actualizarPerfil(UUID id, String nombre) {
         Usuario u = obtener(id);
         String limpio = validarNombre(nombre);
-        u.nombre = limpio;
-        return usuarios.save(u);
+        if (!limpio.equals(u.nombre)) {
+            String anterior = u.nombre;
+            u.nombre = limpio;
+            usuarios.save(u);
+            registrarEvento(u, "Perfil propio", "Nombre: " + anterior + " → " + limpio, new Actor(u.id, limpio));
+        }
+        return u;
     }
 
     public void cambiarPasswordPropia(UUID id, String actual, String nueva) {
@@ -234,6 +269,24 @@ public class UsuarioService {
         u.passwordActualizadoEn = Instant.now();
         u.tokenVersion++;
         usuarios.save(u);
+        registrarEvento(u, "Cambio de contraseña", "Actualizada por el titular", new Actor(u.id, u.nombre));
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventoUsuario> historial() {
+        return eventos == null ? List.of() : eventos.findTop100ByOrderByFechaDesc();
+    }
+
+    private void registrarEvento(Usuario u, String accion, String detalle, Actor actor) {
+        if (eventos == null) return;
+        EventoUsuario e = new EventoUsuario();
+        e.usuarioId = u.id;
+        e.usuarioEmail = u.email;
+        e.accion = accion;
+        e.detalle = detalle == null ? "" : (detalle.length() <= 400 ? detalle : detalle.substring(0, 400));
+        e.actorId = actor != null ? actor.id() : null;
+        e.actorNombre = actor != null && actor.nombre() != null ? actor.nombre() : "sistema";
+        eventos.save(e);
     }
 
     private boolean esMismoUsuario(Usuario u, Actor actor) {

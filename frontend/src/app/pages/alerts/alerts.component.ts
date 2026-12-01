@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StoreService } from '../../core/services/store.service';
+import { PushService } from '../../core/services/push.service';
 import { IconComponent } from '../../components/icon/icon.component';
 import { nombreActivo } from '../../core/models/util';
 
@@ -13,6 +14,7 @@ import { nombreActivo } from '../../core/models/util';
 })
 export class AlertsComponent {
   s = inject(StoreService);
+  push = inject(PushService);
   nombre = nombreActivo;
   filter = signal('all');
   tabs = [

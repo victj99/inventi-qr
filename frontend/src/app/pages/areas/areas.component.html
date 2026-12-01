@@ -1,0 +1,138 @@
+<div class="page-heading">
+  <div>
+    <span class="eyebrow">Catálogo maestro (RF02)</span>
+    <h1>Áreas y ubicaciones</h1>
+    <p class="muted">
+      {{ resumen().total }} {{ resumen().total === 1 ? 'área' : 'áreas' }} ·
+      {{ resumen().activas }} {{ resumen().activas === 1 ? 'activa' : 'activas' }} ·
+      {{ resumen().activosTotales }} activos asignados
+    </p>
+  </div>
+  <div class="heading-actions">
+    <button type="button" class="btn btn-primary" (click)="abrirForm()">
+      <ui-icon name="box" />Nueva área
+    </button>
+  </div>
+</div>
+
+<section class="panel card card-body bg-base-100 border border-base-300 shadow-card" [attr.aria-busy]="cargando()">
+  @if (formAbierto()) {
+    <form class="inline-form area-form" (ngSubmit)="crear()">
+      <label>
+        Nombre *
+        <input class="input" name="areaNombre" [(ngModel)]="nuevo.nombre" required autofocus placeholder="Ej. Operaciones Norte" />
+      </label>
+      <label>
+        Responsable sugerido
+        <input class="input" name="areaResponsable" [(ngModel)]="nuevo.responsableSugerido" placeholder="Nombre del encargado" />
+      </label>
+      <label>
+        Descripción
+        <input class="input" name="areaDescripcion" [(ngModel)]="nuevo.descripcion" placeholder="Piso, sede o detalle breve" />
+      </label>
+      <div class="area-form-actions">
+        <button class="btn btn-primary" type="submit" [disabled]="!nuevo.nombre.trim()">Guardar área</button>
+        <button class="btn btn-outline" type="button" (click)="formAbierto.set(false)">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="area-filters">
+    <label class="search-field">
+      <ui-icon name="search" />
+      <input
+        class="input"
+        name="buscarArea"
+        [ngModel]="q()"
+        (ngModelChange)="q.set($event)"
+        autocomplete="off"
+        placeholder="Buscar área, encargado o descripción"
+        aria-label="Buscar área"
+      />
+    </label>
+  </div>
+
+  <div class="table-scroll">
+    <table class="table table-zebra area-table" aria-label="Áreas registradas">
+      <thead>
+        <tr>
+          <th>Área</th>
+          <th>Responsable sugerido</th>
+          <th>Activos</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of filtradas(); track a.id) {
+          <tr>
+            <td data-label="Área">
+              <strong>{{ a.nombre }}</strong>
+              @if (a.descripcion) {
+                <span class="muted small block">{{ a.descripcion }}</span>
+              }
+            </td>
+            <td data-label="Responsable">{{ a.responsableSugerido || '—' }}</td>
+            <td data-label="Activos">{{ a.activos }}</td>
+            <td data-label="Estado">
+              <span [class]="'badge pill ' + (a.activa ? 'green' : 'amber')">
+                <i class="status-dot"></i>{{ a.activa ? 'Activa' : 'Inactiva' }}
+              </span>
+            </td>
+            <td data-label="Acciones" class="area-actions">
+              <button type="button" class="btn btn-outline btn-sm" (click)="abrirEdicion(a)">Editar</button>
+              <button type="button" class="btn btn-outline btn-sm" (click)="toggleActiva(a)">
+                {{ a.activa ? 'Desactivar' : 'Reactivar' }}
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">
+              <div class="empty-state compact">
+                <ui-icon name="box" />
+                <p>No hay áreas que coincidan con el filtro.</p>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@if (editando(); as actual) {
+  <ui-modal labelledBy="edit-area-title" [dismissOnBackdrop]="true" (dismissed)="editando.set(null)">
+    <div class="modal-heading">
+      <div>
+        <span class="eyebrow">Editar área</span>
+        <h2 id="edit-area-title">{{ actual.nombre }}</h2>
+      </div>
+      <button autofocus type="button" class="btn btn-square btn-sm icon-button" aria-label="Cerrar" (click)="editando.set(null)">
+        <ui-icon name="close" />
+      </button>
+    </div>
+    <p class="small muted">Si cambias el nombre, todos los activos en esta ubicación se actualizarán automáticamente.</p>
+    <form class="area-edit-form" (ngSubmit)="guardarEdicion()">
+      <label>
+        Nombre *
+        <input class="input" name="editNombre" [(ngModel)]="editModel.nombre" required />
+      </label>
+      <label>
+        Responsable sugerido
+        <input class="input" name="editResponsable" [(ngModel)]="editModel.responsableSugerido" />
+      </label>
+      <label>
+        Descripción
+        <input class="input" name="editDescripcion" [(ngModel)]="editModel.descripcion" />
+      </label>
+      @if (editError()) {
+        <p class="error-banner alert alert-error" role="alert">{{ editError() }}</p>
+      }
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="submit" [disabled]="!editModel.nombre.trim()">Guardar cambios</button>
+        <button class="btn btn-outline" type="button" (click)="editando.set(null)">Cancelar</button>
+      </div>
+    </form>
+  </ui-modal>
+}

@@ -54,6 +54,18 @@
           <span class="status-dot"></span>
           <span class="connection-text">{{ s.offline() ? 'Sin conexión' : 'Conectado' }}</span>
         </span>
+        <button
+          type="button"
+          class="btn btn-outline topbar-bell"
+          aria-label="Centro de notificaciones"
+          title="Notificaciones"
+          (click)="abrirNotificaciones()"
+        >
+          <ui-icon name="bell" />
+          @if (push.noLeidas()) {
+            <span class="bell-badge">{{ push.noLeidas() > 99 ? '99+' : push.noLeidas() }}</span>
+          }
+        </button>
         <button class="btn btn-outline topbar-scan" aria-label="Consultar equipo por QR" title="Consultar equipo por QR" (click)="scanner.set(true)">
           <ui-icon name="scan" /><span>Escanear QR</span>
         </button>
@@ -141,6 +153,64 @@
   }
   @if (perfilOpen()) {
     <app-perfil-modal (dismissed)="perfilOpen.set(false)" />
+  }
+  @if (notificacionesOpen()) {
+    <ui-modal labelledBy="notif-title" [dismissOnBackdrop]="true" (dismissed)="notificacionesOpen.set(false)">
+      <div class="modal-heading">
+        <div>
+          <span class="eyebrow">Avisos y push</span>
+          <h2 id="notif-title">Notificaciones</h2>
+        </div>
+        <button autofocus type="button" class="btn btn-square btn-sm icon-button" aria-label="Cerrar notificaciones" (click)="notificacionesOpen.set(false)">
+          <ui-icon name="close" />
+        </button>
+      </div>
+      <div class="push-box">
+        <div class="push-box-text">
+          <strong>Notificaciones Push del navegador</strong>
+          <span class="small muted">{{ push.estadoLabel() }}</span>
+        </div>
+        <div class="push-box-actions">
+          @if (push.soportado && !push.suscrito()) {
+            <button type="button" class="btn btn-primary btn-sm" [disabled]="push.busy()" (click)="push.activarPush()">
+              Activar push
+            </button>
+          } @else if (push.suscrito()) {
+            <button type="button" class="btn btn-outline btn-sm" [disabled]="push.busy()" (click)="push.desactivarPush()">
+              Desactivar
+            </button>
+          }
+          <button type="button" class="btn btn-outline btn-sm" [disabled]="push.busy() || s.offline()" (click)="push.enviarPrueba()">
+            Probar aviso
+          </button>
+        </div>
+      </div>
+      @if (push.noLeidas() > 0) {
+        <div class="notif-toolbar">
+          <span class="small muted">{{ push.noLeidas() }} sin leer</span>
+          <button type="button" class="text-link small" (click)="push.marcarTodasLeidas()">Marcar todas como leídas</button>
+        </div>
+      }
+      <div class="notif-list">
+        @for (n of push.items(); track n.id) {
+          <button type="button" class="notif-item" [class.unread]="!n.leida" (click)="abrirNotificacion(n)">
+            <span class="notif-dot" [class.active]="!n.leida"></span>
+            <div class="notif-body">
+              <div class="notif-top">
+                <strong>{{ n.titulo }}</strong>
+                <small class="muted">{{ n.creadoEn | date: 'dd/MM HH:mm' }}</small>
+              </div>
+              <p class="small">{{ n.cuerpo }}</p>
+            </div>
+          </button>
+        } @empty {
+          <div class="empty-state compact">
+            <ui-icon name="bell" />
+            <p>Sin notificaciones recientes. Usa «Probar aviso» para validar la bandeja.</p>
+          </div>
+        }
+      </div>
+    </ui-modal>
   }
 }
 @if (s.toast(); as toast) {

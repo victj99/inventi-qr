@@ -50,13 +50,24 @@ public class RegistroController {
             @Size(max = 120, message = "máximo 120 caracteres")
                     String tecnico,
             BigDecimal costo,
-            LocalDate proxima) {
+            LocalDate proxima,
+            @Size(max = 450000, message = "imagen demasiado grande")
+                    String evidenciaImagen) {
     }
 
     @GetMapping
     @RequirePermiso("ver")
     public List<Registro> listar(@RequestParam(required = false) UUID activoId) {
         return activoId == null ? registros.findAll() : registros.findByActivoId(activoId);
+    }
+
+    @GetMapping("/{id}/evidencia")
+    @RequirePermiso("ver")
+    public java.util.Map<String, Object> evidencia(@PathVariable UUID id) {
+        Registro r = service.obtener(id);
+        return java.util.Map.of(
+                "id", r.id,
+                "evidenciaImagen", r.evidenciaImagen == null ? "" : r.evidenciaImagen);
     }
 
     /**
@@ -73,6 +84,7 @@ public class RegistroController {
                 req.tecnico(),
                 req.costo(),
                 req.proxima(),
+                req.evidenciaImagen(),
                 PermisoInterceptor.claims());
     }
 

@@ -30,15 +30,21 @@ public class ActivoService {
 
   private final ActivoRepository activos;
   private final HistorialRepository historial;
+  private final AreaService areas;
+  private final PushService push;
   /** Auto-inyección: asignar/devolver/baja deben pasar por el proxy para que @Transactional aplique. */
   private final ObjectProvider<ActivoService> self;
 
   public ActivoService(
       ActivoRepository activos,
       HistorialRepository historial,
+      AreaService areas,
+      PushService push,
       ObjectProvider<ActivoService> self) {
     this.activos = activos;
     this.historial = historial;
+    this.areas = areas;
+    this.push = push;
     this.self = self;
   }
 
@@ -85,6 +91,7 @@ public class ActivoService {
     a.estadoOp = ESTADOS_OP.contains(datos.estadoOp) ? datos.estadoOp : "operativo";
     a.asignacion = ASIGNACIONES.contains(datos.asignacion) ? datos.asignacion : "disponible";
     activos.save(a);
+    areas.asegurarArea(a.ubicacion);
     entrada(a.id, autor, "Alta del activo", "", codigo);
     return a;
   }
@@ -150,19 +157,35 @@ public class ActivoService {
     if (nuevos.isEmpty())
       return a;
     activos.save(a);
+    areas.asegurarArea(a.ubicacion);
     historial.saveAll(nuevos);
     return a;
   }
 
   public Activo asignar(UUID id, String responsable, Claims autor) {
-    return self.getObject()
+    Activo a = self.getObject()
         .editar(
             id, Map.of("asignacion", "asignado", "responsable", responsable), autor, "Asignación");
+    push.notificarResponsable(
+        responsable,
+        "Equipo asignado: " + a.codigo,
+        "Se te asignó " + (a.tipo + " " + (a.marca == null ? "" : a.marca)).trim() + ".",
+        "/#/activo/" + a.id,
+        "asignacion");
+    return a;
   }
 
   public Activo devolver(UUID id, Claims autor) {
-    return self.getObject()
+    String anterior = obtener(id).responsable;
+    Activo a = self.getObject()
         .editar(id, Map.of("asignacion", "disponible", "responsable", ""), autor, "Devolución");
+    push.notificarResponsable(
+        anterior,
+        "Devolución registrada: " + a.codigo,
+        "Se registró la devolución de " + (a.tipo + " " + (a.marca == null ? "" : a.marca)).trim() + ".",
+        "/#/activo/" + a.id,
+        "asignacion");
+    return a;
   }
 
   public Activo baja(UUID id, Claims autor) {

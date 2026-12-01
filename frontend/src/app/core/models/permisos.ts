@@ -19,6 +19,7 @@ const P: Record<string, string[]> = {
     'etiquetas',
     'panel',
     'usuarios',
+    'areas',
   ],
   tecnico: [
     'ver',

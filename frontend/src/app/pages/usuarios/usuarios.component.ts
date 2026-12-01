@@ -1,10 +1,11 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StoreService } from '../../core/services/store.service';
 import { api } from '../../core/services/api.service';
 import { IconComponent } from '../../components/icon/icon.component';
 import { ModalComponent } from '../../components/modal/modal.component';
-import { Usuario } from '../../core/models/tipos';
+import { EventoUsuario, Usuario } from '../../core/models/tipos';
 import { ROL_LABELS } from '../../core/models/permisos';
 
 type Rol = Usuario['rol'];
@@ -12,7 +13,7 @@ type EstadoFiltro = 'todos' | 'activos' | 'inactivos';
 
 @Component({
   selector: 'app-usuarios',
-  imports: [FormsModule, IconComponent, ModalComponent],
+  imports: [DatePipe, FormsModule, IconComponent, ModalComponent],
   templateUrl: './usuarios.component.html',
   styleUrl: './usuarios.component.css',
 })
@@ -21,6 +22,7 @@ export class UsuariosComponent implements OnInit {
   readonly selfId = computed(() => this.s.usuario()?.id ?? '');
 
   usuarios = signal<Usuario[]>([]);
+  historial = signal<EventoUsuario[]>([]);
   cargando = signal(false);
   q = signal('');
   rolFiltro = signal<Rol | ''>('');
@@ -82,7 +84,12 @@ export class UsuariosComponent implements OnInit {
   private async cargar() {
     this.cargando.set(true);
     try {
-      this.usuarios.set(await api.get<Usuario[]>('/usuarios'));
+      const [lista, eventos] = await Promise.all([
+        api.get<Usuario[]>('/usuarios'),
+        api.get<EventoUsuario[]>('/usuarios/historial').catch(() => [] as EventoUsuario[]),
+      ]);
+      this.usuarios.set(lista);
+      this.historial.set(eventos);
     } catch (e) {
       this.s.notify((e as Error).message, 'error');
     } finally {

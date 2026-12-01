@@ -1,11 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StoreService } from '../../core/services/store.service';
+import { api } from '../../core/services/api.service';
 import { IconComponent } from '../../components/icon/icon.component';
 import { AutocompleteComponent } from '../../components/autocomplete/autocomplete.component';
-import { Activo, ASIGNACIONES, ESTADOS_OP } from '../../core/models/tipos';
+import { Activo, Area, ASIGNACIONES, ESTADOS_OP } from '../../core/models/tipos';
 import { humano } from '../../core/models/util';
 
 @Component({
@@ -15,7 +16,7 @@ import { humano } from '../../core/models/util';
   templateUrl: './asset-form.component.html',
   styleUrls: ['./asset-form.component.css'],
 })
-export class AssetFormComponent {
+export class AssetFormComponent implements OnInit {
   s = inject(StoreService);
   router = inject(Router);
   private params = toSignal(inject(ActivatedRoute).paramMap);
@@ -25,12 +26,22 @@ export class AssetFormComponent {
   humano = humano;
   busy = signal(false);
   error = signal('');
+  areasActivas = signal<string[]>([]);
   model: Partial<Activo> & { tipo: string; ubicacion: string } = {
     codigo: '', tipo: 'Laptop', marca: '', modelo: '', serie: '',
     compra: '', garantiaHasta: '', ubicacion: '', responsable: '',
     estadoOp: 'operativo', asignacion: 'disponible',
   };
-  ubicaciones = computed(() => [...new Set(this.s.activos().map((a) => a.ubicacion))]);
+  ubicaciones = computed(() => [
+    ...new Set([...this.areasActivas(), ...this.s.activos().map((a) => a.ubicacion)]),
+  ]);
+
+  ngOnInit() {
+    void api
+      .get<Area[]>('/areas')
+      .then((list) => this.areasActivas.set(list.filter((a) => a.activa).map((a) => a.nombre)))
+      .catch(() => {});
+  }
   tipos = computed(() => {
     const base = ['Laptop', 'Monitor', 'Impresora', 'Router', 'Lector de mano', 'Periférico'];
     return [...new Set([...base, ...this.s.activos().map((a) => a.tipo)])];

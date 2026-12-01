@@ -357,6 +357,116 @@
   width: 16px;
   height: 16px;
 }
+.topbar-bell {
+  position: relative;
+  min-height: 36px;
+  width: 38px;
+  padding: 0;
+  justify-content: center;
+}
+.topbar-bell ui-icon {
+  width: 17px;
+  height: 17px;
+}
+.bell-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--red, #d64545);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+}
+.push-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-alt, #f4f7fa);
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.push-box-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.push-box-text strong {
+  font-size: 13px;
+}
+.push-box-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.notif-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  cursor: pointer;
+}
+.notif-item.unread {
+  background: #f2f9fa;
+  border-color: rgba(15, 118, 132, 0.35);
+}
+.notif-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: transparent;
+  flex-shrink: 0;
+}
+.notif-dot.active {
+  background: var(--teal, #0f7684);
+}
+.notif-body {
+  flex: 1;
+  min-width: 0;
+}
+.notif-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.notif-top strong {
+  font-size: 13px;
+}
+.notif-body p {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+}
 main {
   flex: 1;
   width: 100%;

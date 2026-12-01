@@ -36,6 +36,8 @@ export interface Registro {
   tecnico: string;
   costo: number | string | null;
   proxima: string | null;
+  tieneEvidencia?: boolean;
+  evidenciaImagen?: string | null;
 }
 
 export interface Lectura {
@@ -75,6 +77,38 @@ export interface Prioridad {
   score: number;
   nivel: 'alta' | 'media' | 'baja';
   factores: string[];
+}
+
+export interface Notificacion {
+  id: string;
+  usuarioId: string;
+  titulo: string;
+  cuerpo: string;
+  url: string;
+  tipo: string;
+  leida: boolean;
+  creadoEn: string;
+}
+
+export interface Area {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  responsableSugerido: string;
+  activa: boolean;
+  activos: number;
+  creadoEn?: string;
+}
+
+export interface EventoUsuario {
+  id: string;
+  usuarioId: string;
+  usuarioEmail: string;
+  accion: string;
+  detalle: string;
+  actorId: string | null;
+  actorNombre: string;
+  fecha: string;
 }
 
 export const ESTADOS_OP = ['operativo', 'averiado', 'en mantenimiento', 'de baja'];
