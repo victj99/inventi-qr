@@ -11,7 +11,7 @@
       }
     </p>
   </div>
-  @if (push.soportado && !push.suscrito() && push.permiso() !== 'denied') {
+  @if (push.soportado && !push.activoDispositivo() && push.permiso() !== 'denied') {
     <button type="button" class="btn btn-primary" [disabled]="push.busy()" (click)="push.activarPush()">
       <ui-icon name="bell" />Activar avisos push
     </button>

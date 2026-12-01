@@ -22,9 +22,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import nl.martijndwars.webpush.Encoding;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.Utils;
 import org.apache.http.HttpResponse;
+import org.apache.http.util.EntityUtils;
 import org.bouncycastle.jce.ECNamedCurveTable;
 import org.bouncycastle.jce.interfaces.ECPrivateKey;
 import org.bouncycastle.jce.interfaces.ECPublicKey;
@@ -91,6 +93,10 @@ public class PushService {
                 log.info("VAPID no configurado en entorno; usando par de claves efímero para esta sesión.");
             }
             webPush = new nl.martijndwars.webpush.PushService(pub, priv, subject);
+            if (!Utils.verifyKeyPair(webPush.getPrivateKey(), webPush.getPublicKey())) {
+                log.error("VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY no corresponden al mismo par.");
+                webPush = null;
+            }
         } catch (Exception e) {
             log.warn("No se pudo inicializar Web Push VAPID: {}", e.getMessage());
         }
@@ -160,7 +166,7 @@ public class PushService {
     }
 
     @Transactional
-    public int enviarPrueba(UUID usuarioId) {
+    public Map<String, Object> enviarPruebaConDetalle(UUID usuarioId) {
         Notificacion n = guardarNotificacion(
                 usuarioId,
                 "Notificaciones activas en InvenTI QR",
@@ -168,7 +174,18 @@ public class PushService {
                 "/#/alertas",
                 "sistema",
                 null);
-        return enviarWebPushUsuario(n);
+        List<PushSubscription> subs = suscripciones.findByUsuarioId(usuarioId);
+        ResultadoEnvio res = enviarWebPushUsuarioDetallado(n, subs);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("enviados", res.enviados());
+        out.put("suscripciones", subs.size());
+        if (!res.error().isBlank()) out.put("error", res.error());
+        return out;
+    }
+
+    public int enviarPrueba(UUID usuarioId) {
+        return (int) enviarPruebaConDetalle(usuarioId).get("enviados");
     }
 
     @Async
@@ -252,10 +269,16 @@ public class PushService {
         return notificaciones.save(n);
     }
 
+    private record ResultadoEnvio(int enviados, String error) {
+    }
+
     private int enviarWebPushUsuario(Notificacion n) {
-        if (!habilitado()) return 0;
-        List<PushSubscription> subs = suscripciones.findByUsuarioId(n.usuarioId);
-        if (subs.isEmpty()) return 0;
+        return enviarWebPushUsuarioDetallado(n, suscripciones.findByUsuarioId(n.usuarioId)).enviados();
+    }
+
+    private ResultadoEnvio enviarWebPushUsuarioDetallado(Notificacion n, List<PushSubscription> subs) {
+        if (!habilitado()) return new ResultadoEnvio(0, "VAPID no habilitado en el servidor");
+        if (subs.isEmpty()) return new ResultadoEnvio(0, "");
 
         byte[] payload;
         try {
@@ -271,27 +294,44 @@ public class PushService {
             payload = json.writeValueAsString(Map.of("notification", notif)).getBytes(StandardCharsets.UTF_8);
         } catch (Exception e) {
             log.warn("Error serializando payload Web Push: {}", e.getMessage());
-            return 0;
+            return new ResultadoEnvio(0, "Error serializando payload");
         }
 
         int enviados = 0;
+        String ultimoError = "";
         for (PushSubscription sub : subs) {
             try {
                 Notification msg = new Notification(sub.endpoint, sub.p256dh, sub.auth, payload);
-                HttpResponse resp = sender.send(msg);
+                HttpResponse resp = sender.send(msg, Encoding.AES128GCM);
                 int code = resp.getStatusLine().getStatusCode();
-                if (code == 404 || code == 410) {
+                String body = resp.getEntity() == null
+                        ? ""
+                        : EntityUtils.toString(resp.getEntity(), StandardCharsets.UTF_8);
+                if (code == 404 || code == 410 || code == 401 || code == 403) {
+                    log.warn(
+                            "Eliminando suscripción push inválida ({}) para usuario {}: {}",
+                            code,
+                            n.usuarioId,
+                            body);
                     suscripciones.delete(sub);
+                    ultimoError = "Push rechazado (" + code + "): suscripción renovable";
                 } else if (code >= 200 && code < 300) {
                     enviados++;
                 } else {
-                    log.debug("Respuesta push no exitosa ({}) para suscripción {}", code, sub.id);
+                    log.warn("Respuesta push no exitosa ({}) para suscripción {}: {}", code, sub.id, body);
+                    ultimoError = "Push rechazado (" + code + ")";
                 }
             } catch (Exception e) {
-                log.debug("Fallo enviando push a {}: {}", sub.id, e.getMessage());
+                log.warn("Fallo enviando push a {}: {}", sub.id, e.getMessage());
+                ultimoError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             }
         }
-        return enviados;
+        return new ResultadoEnvio(enviados, ultimoError);
+    }
+
+    @Transactional(readOnly = true)
+    public int contarSuscripciones(UUID usuarioId) {
+        return suscripciones.findByUsuarioId(usuarioId).size();
     }
 
     private static String recorta(String v, int max) {

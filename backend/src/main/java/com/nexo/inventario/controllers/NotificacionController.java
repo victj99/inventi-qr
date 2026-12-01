@@ -73,8 +73,7 @@ public class NotificacionController {
     @PostMapping("/push/prueba")
     @RequirePermiso("ver")
     public Map<String, Object> prueba() {
-        int enviados = push.enviarPrueba(usuarioId());
-        return Map.of("ok", true, "enviados", enviados);
+        return push.enviarPruebaConDetalle(usuarioId());
     }
 
     @GetMapping("/notificaciones")

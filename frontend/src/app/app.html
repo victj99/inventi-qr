@@ -169,11 +169,14 @@
         <div class="push-box-text">
           <strong>Notificaciones Push del navegador</strong>
           <span class="small muted">{{ push.estadoLabel() }}</span>
+          @if (push.ultimoFeedback()) {
+            <span class="small" style="color: var(--teal); font-weight: 600;">{{ push.ultimoFeedback() }}</span>
+          }
         </div>
         <div class="push-box-actions">
-          @if (push.soportado && !push.suscrito()) {
+          @if (push.soportado && !push.activoDispositivo()) {
             <button type="button" class="btn btn-primary btn-sm" [disabled]="push.busy()" (click)="push.activarPush()">
-              Activar push
+              Activar avisos
             </button>
           } @else if (push.suscrito()) {
             <button type="button" class="btn btn-outline btn-sm" [disabled]="push.busy()" (click)="push.desactivarPush()">

@@ -13,9 +13,19 @@ import com.nexo.inventario.repositories.PushSubscriptionRepository;
 import com.nexo.inventario.repositories.RegistroRepository;
 import com.nexo.inventario.repositories.UsuarioRepository;
 import com.nexo.inventario.services.PushService;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import nl.martijndwars.webpush.Encoding;
+import nl.martijndwars.webpush.Notification;
+import nl.martijndwars.webpush.Utils;
+import org.bouncycastle.jce.ECNamedCurveTable;
+import org.bouncycastle.jce.interfaces.ECPublicKey;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -76,5 +86,37 @@ class PushServiceTest {
         PushSubscription s = push.suscribir(uid, "https://push.example/1", "pub", "auth", "Chrome");
         assertEquals(uid, s.usuarioId);
         assertEquals("pub", s.p256dh);
+    }
+
+    @Test
+    void preparaPeticionAes128GcmConVapidParaFcmYApple() throws Exception {
+        KeyPairGenerator kpg = KeyPairGenerator.getInstance("EC", BouncyCastleProvider.PROVIDER_NAME);
+        kpg.initialize(ECNamedCurveTable.getParameterSpec(Utils.CURVE));
+        KeyPair clientKp = kpg.generateKeyPair();
+        String clientPub = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(Utils.encode((ECPublicKey) clientKp.getPublic()));
+        byte[] authBytes = new byte[16];
+        new SecureRandom().nextBytes(authBytes);
+        String clientAuth = Base64.getUrlEncoder().withoutPadding().encodeToString(authBytes);
+
+        KeyPair serverKp = kpg.generateKeyPair();
+        String serverPub = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(Utils.encode((ECPublicKey) serverKp.getPublic()));
+        String serverPriv = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(Utils.encode((org.bouncycastle.jce.interfaces.ECPrivateKey) serverKp.getPrivate()));
+
+        var sender = new nl.martijndwars.webpush.PushService(
+                serverPub, serverPriv, "mailto:soporte@inventi.pe");
+
+        // Verificar que con Encoding.AES128GCM no lanza error y reescribe fcm/send -> wp
+        Notification fcmMsg = new Notification(
+                "https://fcm.googleapis.com/fcm/send/test-token",
+                clientPub,
+                clientAuth,
+                "{\"notification\":{\"title\":\"Test\"}}".getBytes());
+        var post = sender.preparePost(fcmMsg, Encoding.AES128GCM);
+        assertTrue(post.getURI().toString().contains("/wp/test-token"));
+        assertEquals("aes128gcm", post.getFirstHeader("Content-Encoding").getValue());
+        assertTrue(post.getFirstHeader("Authorization").getValue().startsWith("vapid t="));
     }
 }
