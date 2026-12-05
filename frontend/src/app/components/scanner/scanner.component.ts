@@ -67,7 +67,7 @@ export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
       if (!this.alive) return;
       this.cameras.set(cameras);
       if (!cameras.length) throw Error('Sin cámara');
-      if (!this.cameraId()) this.cameraId.set(cameras[0].id);
+      if (!this.cameraId()) this.cameraId.set(await this.pickDefaultCamera(cameras));
       this.reader ??= new Html5Qrcode('qr-reader', {
         formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
         verbose: false,
@@ -98,6 +98,37 @@ export class ScannerComponent implements OnInit, AfterViewInit, OnDestroy {
     } finally {
       if (this.alive) this.busy.set(false);
     }
+  }
+
+  /** En teléfonos/tablets por defecto usamos la cámara trasera. */
+  private isTouchDevice(): boolean {
+    if (typeof window === 'undefined') return false;
+    if (/Android|iPhone|iPad|iPod|Mobile|Opera Mini/i.test(navigator.userAgent || '')) return true;
+    return !!window.matchMedia?.('(pointer: coarse)').matches;
+  }
+
+  private async pickDefaultCamera(cameras: { id: string; label: string }[]): Promise<string> {
+    if (cameras.length < 2 || !this.isTouchDevice()) return cameras[0].id;
+
+    const rearByLabel = cameras.find(
+      (c) => /back|rear|trasera|trasero|environment|posterior/i.test(c.label) && !/front|frontal|selfie/i.test(c.label),
+    );
+    if (rearByLabel) return rearByLabel.id;
+
+    // Sin etiqueta clara: preguntamos al navegador por la cámara "environment"
+    // y usamos su deviceId real si coincide con la lista.
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+      const track = stream.getVideoTracks()[0];
+      const deviceId = track?.getSettings?.().deviceId ?? '';
+      stream.getTracks().forEach((t) => t.stop());
+      const rear = cameras.find((c) => c.id === deviceId);
+      if (rear) return rear.id;
+    } catch {
+      /* sin permiso o API no soportada: seguimos con la primera */
+    }
+
+    return cameras[0].id;
   }
 
   private onScan(text: string) {
